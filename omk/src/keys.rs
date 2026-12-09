@@ -428,10 +428,13 @@ impl<User: Keyboard> CustomKey<User> for TransparentUp {
         column: u8,
         key_actual_layer: u8,
     ) {
+        if key_actual_layer == 0 {
+            return;
+        }
         let layer = key_actual_layer - 1;
         keyboard
             .get_key(layer, row, column)
-            .complete_on_pressed(keyboard, row, column);
+            .complete_on_released(keyboard, row, column, layer);
     }
 }
 
