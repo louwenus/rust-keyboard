@@ -19,6 +19,8 @@
 //! const FOO: progmem::ProgmemRef<[u8; 4]> = unsafe { progmem::ProgmemRef::new(&raw const FOO_PROGMEM) };
 //! ```
 
+use std::collections::HashMap;
+
 use proc_macro::TokenStream;
 use quote::ToTokens;
 use syn::{ItemConst, parse_macro_input, parse_quote, parse_quote_spanned, spanned::Spanned};
@@ -62,6 +64,83 @@ const KEYMAP_RULES: &[KeymapRule] = &[
     },
     // Add further key/keymap invariants here (no per-key registration needed).
 ];
+
+/// Collect local aliases visible inside the keymap initializer block.
+///
+/// A plain identifier scan is defeated by the most ordinary keymap edit:
+/// `use omk::keys::TRANSPARENT_UP as TU;` followed by `TU` in layer 0. Resolve
+/// the aliases declared in the initializer (imports, consts and type aliases)
+/// so the invariant still fires. Aliases declared outside the initializer
+/// expression cannot be resolved by a token macro; that residual limitation is
+/// documented on `KeymapRule`.
+fn collect_aliases(expr: &syn::Expr) -> HashMap<String, String> {
+    use syn::{Expr, Item, Stmt, Type, UseTree};
+
+    fn add_use(tree: &UseTree, aliases: &mut HashMap<String, String>) {
+        match tree {
+            UseTree::Path(p) => add_use(&p.tree, aliases),
+            UseTree::Rename(r) => {
+                aliases.insert(r.rename.to_string(), r.ident.to_string());
+            }
+            UseTree::Group(g) => {
+                for item in &g.items {
+                    add_use(item, aliases);
+                }
+            }
+            UseTree::Name(_) | UseTree::Glob(_) => {}
+        }
+    }
+
+    fn path_last_ident(expr: &Expr) -> Option<String> {
+        match expr {
+            Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+            Expr::Reference(r) => path_last_ident(&r.expr),
+            Expr::Paren(p) => path_last_ident(&p.expr),
+            Expr::Group(g) => path_last_ident(&g.expr),
+            _ => None,
+        }
+    }
+
+    fn type_last_ident(ty: &Type) -> Option<String> {
+        match ty {
+            Type::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+            Type::Reference(r) => type_last_ident(&r.elem),
+            Type::Paren(p) => type_last_ident(&p.elem),
+            Type::Group(g) => type_last_ident(&g.elem),
+            _ => None,
+        }
+    }
+
+    fn visit(expr: &Expr, aliases: &mut HashMap<String, String>) {
+        if let Expr::Block(block) = expr {
+            for stmt in &block.block.stmts {
+                match stmt {
+                    Stmt::Item(Item::Use(u)) => add_use(&u.tree, aliases),
+                    Stmt::Item(Item::Const(c)) => {
+                        if let Some(target) = path_last_ident(&c.expr) {
+                            aliases.insert(c.ident.to_string(), target);
+                        }
+                    }
+                    Stmt::Item(Item::Type(t)) => {
+                        if let Some(target) = type_last_ident(&t.ty) {
+                            aliases.insert(t.ident.to_string(), target);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        match expr {
+            Expr::Paren(p) => visit(&p.expr, aliases),
+            Expr::Group(g) => visit(&g.expr, aliases),
+            _ => {}
+        }
+    }
+
+    let mut aliases = HashMap::new();
+    visit(expr, &mut aliases);
+    aliases
+}
 
 /// Walk the keymap initializer tokens and enforce `KEYMAP_RULES`.
 ///
@@ -107,6 +186,7 @@ fn check_keymap_invariants(expr: &syn::Expr) -> Result<(), syn::Error> {
         }
     }
 
+    let aliases = collect_aliases(expr);
     let tokens = expr.to_token_stream();
     let Some(layers) = collect_layer_groups(tokens) else {
         return Ok(()); // not a keymap-shaped literal; nothing to validate
@@ -117,8 +197,19 @@ fn check_keymap_invariants(expr: &syn::Expr) -> Result<(), syn::Error> {
         let mut idents = Vec::new();
         scan_idents(layer.stream(), &mut idents);
         for (name, span) in idents {
+            // Resolve aliases declared in the initializer so an import, const
+            // or type alias cannot hide a restricted key from the scan.
+            let mut resolved = name;
+            let mut depth = 0;
+            while let Some(next) = aliases.get(&resolved) {
+                resolved = next.clone();
+                depth += 1;
+                if depth > 16 {
+                    break;
+                }
+            }
             for rule in KEYMAP_RULES {
-                if name == rule.ident && (rule.forbidden_on_layer)(layer_index) {
+                if resolved == rule.ident && (rule.forbidden_on_layer)(layer_index) {
                     violations.push((
                         span,
                         format!("keymap invariant violation (layer {layer_index}): {}", rule.message),
