@@ -396,18 +396,20 @@ impl<User: Keyboard> OmkKeyboard<User> {
     pub const fn user_mut(&mut self) -> &mut User {
         &mut self.user
     }
-    pub const fn get_layer_up(&mut self, count: u8) -> u8 {
-        self.layer - count
+    pub const fn get_layer_up(&self, count: u8) -> u8 {
+        self.layer.saturating_sub(count)
     }
-    pub const fn get_layer_down(&mut self, count: u8) -> u8 {
-        self.layer + count
+    pub const fn get_layer_down(&self, count: u8) -> u8 {
+        let max = (User::LAYER_COUNT.saturating_sub(1)) as u8;
+        let res = self.layer.saturating_add(count);
+        if res > max { max } else { res }
     }
     pub const fn layer_up(&mut self, count: u8) {
-        self.layer += count;
+        self.layer = self.get_layer_up(count);
     }
 
     pub const fn layer_down(&mut self, count: u8) {
-        self.layer -= count;
+        self.layer = self.get_layer_down(count);
     }
     pub fn get_key(&self, layer: u8, column: u8, row: u8) -> &'static dyn CustomKey<User> {
         User::KEYMAP
