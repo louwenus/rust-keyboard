@@ -128,30 +128,37 @@ pub fn generate_keymap_check(ty: &Type, expr: &Expr) -> syn::Result<TokenStream>
     let prelude = &literal.prelude;
 
     Ok(quote! {
+        // The anonymous const keeps the named `config_check` const unreachable
+        // and scoped to this keymap; referencing it forces its evaluation so
+        // const-eval diagnostics name it instead of the anonymous const.
         const _: () = {
-            #(#prelude)*
+            const config_check: () = {
+                #(#prelude)*
 
-            type #user_ident = <#ty as omk::keymap::KeymapUser>::User;
+                type #user_ident = <#ty as omk::keymap::KeymapUser>::User;
 
-            struct #ctx_ident;
+                struct #ctx_ident;
 
-            const impl omk::keymap::KeyContext<#user_ident> for #ctx_ident {
-                fn check_key(
-                    &self,
-                    at: omk::keymap::KeyPos,
-                    logical: omk::keymap::KeyPos,
-                ) -> Result<(), &'static str> {
-                    match (
-                        at.layer,
-                        omk::keymap::index_within_layer::<#user_ident>(at),
-                    ) {
-                        #(#arms)*
-                        _ => Err("no key at the requested keymap position"),
+                const impl omk::keymap::KeyContext<#user_ident> for #ctx_ident {
+                    fn check_key(
+                        &self,
+                        at: omk::keymap::KeyPos,
+                        logical: omk::keymap::KeyPos,
+                    ) -> Result<(), &'static str> {
+                        match (
+                            at.layer,
+                            omk::keymap::index_within_layer::<#user_ident>(at),
+                        ) {
+                            #(#arms)*
+                            _ => Err("no key at the requested keymap position"),
+                        }
                     }
                 }
-            }
 
-            #(#checks)*
+                #(#checks)*
+            };
+
+            config_check;
         };
     })
 }
