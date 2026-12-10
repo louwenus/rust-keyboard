@@ -338,6 +338,19 @@ ability to pass a modified position. The check follows the runtime behaviour of
   `#[key]`. Existing `impl CustomKey` blocks can be merged into a `#[key]`
   impl; the old manual form still works if a `KeyConfig` impl is added.
 
+## Build and lint checks
+
+- Both example crates (`examples/mwa` and `examples/surv`) were migrated to
+  `#[keymap]`; the only remaining `#[progmem]` statics in them are font/OLED
+  data.
+- `cargo check --workspace` and release builds for both examples pass.
+- `cargo clippy -p keyboard-mwa` / `-p keyboard-surv` produce no warnings from
+  the examples or the new code. The only warning is the pre-existing
+  `unnecessary_cast` in `omk/src/lib.rs` (`cast_unsigned() as u8`), also
+  present on `main`. Without the `oled` feature, `omk` additionally reports the
+  pre-existing unused `info` parameter in `panic_handler`.
+- `cargo clippy -p keyboard-macros` is clean.
+
 ## Runtime footprint
 
 The generated block is an anonymous `const _`, and all generated calls are
