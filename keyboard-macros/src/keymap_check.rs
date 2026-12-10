@@ -1,8 +1,8 @@
 //! Compile-time validation of keymap entries.
 //!
-//! This module is used by the `#[progmem]` macro when the decorated static is
-//! typed as `Keymap<User>`. At that point the keymap entries are still concrete
-//! key values, so a monomorphic const check can be generated for each of them.
+//! This module is used by the `#[keymap]` macro. At that point the keymap
+//! entries are still concrete key values, so a monomorphic const check can be
+//! generated for each of them.
 //!
 //! The generated code defines a small `KeyContext` implementation which maps a
 //! keymap position to the concrete key stored there. Keys can therefore call

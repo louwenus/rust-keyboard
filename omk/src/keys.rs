@@ -7,7 +7,7 @@ use keyboard_macros::{key, key_alias};
 
 use crate::{
     Keyboard, OmkKeyboard, is_master,
-    keymap::{ConsumerKey, CustomKey, Key, KeyConfig, KeyContext, KeyPos},
+    keymap::{ConsumerKey, CustomKey, Key, KeyConfig, KeyPos},
     serial::wait_for_next_serial_interrupt,
     usb::{
         mouse_click_press, mouse_click_release, mouse_left_click_press, mouse_left_click_release,

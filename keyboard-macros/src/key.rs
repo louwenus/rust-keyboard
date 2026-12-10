@@ -55,6 +55,32 @@ pub fn key_impl(_args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+fn bound_is_named(bound: &syn::TypeParamBound, name: &str) -> bool {
+    match bound {
+        syn::TypeParamBound::Trait(trait_bound) => trait_bound
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == name),
+        _ => false,
+    }
+}
+
+/// Replace a structured bound (`KeyConfig`, `KeyContext`, ...) by a new one.
+///
+/// `[const]` bounds are represented as raw tokens by syn, so they are never
+/// removed by this helper. They are only produced by this macro.
+fn replace_bound(param: &mut syn::TypeParam, name: &str, new_bound: syn::TypeParamBound) {
+    let mut bounds = syn::punctuated::Punctuated::new();
+    for bound in param.bounds.iter() {
+        if !bound_is_named(bound, name) {
+            bounds.push(bound.clone());
+        }
+    }
+    bounds.push(new_bound);
+    param.bounds = bounds;
+}
+
 /// Ensure that the generics contain `User: Keyboard`.
 fn ensure_user_param(generics: &mut Generics) {
     for param in generics.params.iter_mut().filter_map(|param| match param {
@@ -62,7 +88,13 @@ fn ensure_user_param(generics: &mut Generics) {
         _ => None,
     }) {
         if param.ident == "User" {
-            param.bounds.push(parse_quote!(omk::Keyboard));
+            if !param
+                .bounds
+                .iter()
+                .any(|bound| bound_is_named(bound, "Keyboard"))
+            {
+                param.bounds.push(parse_quote!(omk::Keyboard));
+            }
             return;
         }
     }
@@ -98,9 +130,11 @@ fn expand_struct(item: ItemStruct) -> TokenStream2 {
         })
     {
         if param.ident != "User" {
-            param
-                .bounds
-                .push(parse_quote!(omk::keymap::CustomKey<User>));
+            replace_bound(
+                param,
+                "CustomKey",
+                parse_quote!(omk::keymap::CustomKey<User>),
+            );
         }
     }
     let (custom_impl_generics, _, custom_where) = custom_generics.split_for_impl();
@@ -116,9 +150,11 @@ fn expand_struct(item: ItemStruct) -> TokenStream2 {
         })
     {
         if param.ident != "User" {
-            param
-                .bounds
-                .push(parse_quote!([const] omk::keymap::KeyConfig<User>));
+            replace_bound(
+                param,
+                "KeyConfig",
+                parse_quote!([const] omk::keymap::KeyConfig<User>),
+            );
         }
     }
     let (config_impl_generics, _, config_where) = config_generics.split_for_impl();
@@ -170,9 +206,11 @@ fn expand_impl(item: ItemImpl) -> syn::Result<TokenStream2> {
                                 _ => None,
                             })
                     {
-                        param
-                            .bounds
-                            .push(parse_quote!([const] omk::keymap::KeyContext<User>));
+                        replace_bound(
+                            param,
+                            "KeyContext",
+                            parse_quote!([const] omk::keymap::KeyContext<User>),
+                        );
                     }
                     config_item = Some(fun);
                 }
@@ -200,9 +238,11 @@ fn expand_impl(item: ItemImpl) -> syn::Result<TokenStream2> {
         })
     {
         if param.ident != "User" {
-            param
-                .bounds
-                .push(parse_quote!([const] omk::keymap::KeyConfig<User>));
+            replace_bound(
+                param,
+                "KeyConfig",
+                parse_quote!([const] omk::keymap::KeyConfig<User>),
+            );
         }
     }
     let (config_impl_generics, _, config_where) = config_generics.split_for_impl();
