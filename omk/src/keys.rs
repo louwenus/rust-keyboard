@@ -415,6 +415,13 @@ pub struct TransparentUp;
 impl<User: Keyboard> CustomKey<User> for TransparentUp {
     /// Delegates the key press to the key in the layer above.
     fn complete_on_pressed(&self, keyboard: &mut OmkKeyboard<User>, row: u8, column: u8) {
+        // The `#[progmem]` check rejects the usual spellings on layer 0, but a
+        // module-level alias (`use ... as TU`) is invisible to the token macro.
+        // Keep a runtime guard so such an alias cannot underflow layer 0 / recurse
+        // on itself instead of delegating.
+        if keyboard.layer() == 0 {
+            return;
+        }
         let layer = keyboard.get_layer_up(1);
         keyboard
             .get_key(layer, row, column)
@@ -428,7 +435,11 @@ impl<User: Keyboard> CustomKey<User> for TransparentUp {
         column: u8,
         key_actual_layer: u8,
     ) {
-        let layer = key_actual_layer - 1;
+        // Same defense as the press path: the layer recorded at press time can
+        // be 0 when an alias escaped the compile-time keymap check.
+        let Some(layer) = key_actual_layer.checked_sub(1) else {
+            return;
+        };
         keyboard
             .get_key(layer, row, column)
             .complete_on_released(keyboard, row, column, layer);
