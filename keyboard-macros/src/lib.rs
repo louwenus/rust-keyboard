@@ -15,11 +15,17 @@
 //! - **`#[config_constraints]`**: Enforces compile-time constraints on generics.
 //! - **`#[entry]`**: Marks the entry point of the firmware.
 //! - **`#[key_alias]`**: Creates aliases for constants or structs.
+//! - **`#[key]`**: Generates the `CustomKey` / `KeyConfig` impls for a key.
+//! - **`#[keymap]`**: Places a keymap in progmem and validates every key at
+//!   compile time.
 
 mod eeprom;
 mod entry;
 mod image;
+mod key;
 mod key_alias;
+mod keymap;
+mod keymap_check;
 mod pins;
 mod progmem;
 
@@ -75,6 +81,26 @@ pub fn entry(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn key_alias(args: TokenStream, item: TokenStream) -> TokenStream {
     key_alias::key_alias_impl(args, item)
+}
+
+/// Defines a key and its `CustomKey` / `KeyConfig` implementations.
+///
+/// Can be applied to a struct (to generate empty implementations) or to an
+/// inherent impl block (to split its methods between the two traits). See the
+/// module documentation in `key.rs` for examples.
+#[proc_macro_attribute]
+pub fn key(args: TokenStream, item: TokenStream) -> TokenStream {
+    key::key_impl(args, item)
+}
+
+/// Places a keymap in progmem and validates every key at compile time.
+///
+/// This is the validated counterpart of `#[progmem]` for `Keymap<User>`
+/// statics. The keymap initializer must be an array literal (possibly inside a
+/// block containing `use` statements).
+#[proc_macro_attribute]
+pub fn keymap(args: TokenStream, item: TokenStream) -> TokenStream {
+    keymap::keymap_impl(args, item)
 }
 
 /// Attribute placed on a `static mut` initializer.

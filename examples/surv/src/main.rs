@@ -14,7 +14,7 @@
 
 use avr_base::pins::{B1, B2, B3, B4, B5, B6, C6, D2, D5, D7, E6, F4, F5, F6, F7, Pin};
 use omk::{
-    Keyboard, OmkKeyboard, entry, image_dimension, include_font_plate, is_left, is_master,
+    Keyboard, OmkKeyboard, entry, image_dimension, include_font_plate, is_left, is_master, keymap,
     keymap::Keymap,
     progmem,
     progmem::ProgmemRef,
@@ -121,7 +121,7 @@ const impl Default for UserKeyboard {
     }
 }
 
-#[progmem]
+#[keymap]
 static KEYMAP: Keymap<UserKeyboard> = {
     use omk::keys::*;
     #[rustfmt::skip]
