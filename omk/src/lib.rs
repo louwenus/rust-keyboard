@@ -405,11 +405,14 @@ impl<User: Keyboard> OmkKeyboard<User> {
         if res > max { max } else { res }
     }
     pub const fn layer_up(&mut self, count: u8) {
-        self.layer = self.get_layer_up(count);
+        // `layer_up` has always moved to a higher layer index (`+=`); keep that
+        // direction and take the capped addition from `get_layer_down`.
+        self.layer = self.get_layer_down(count);
     }
 
     pub const fn layer_down(&mut self, count: u8) {
-        self.layer = self.get_layer_down(count);
+        // `layer_down` has always moved to a lower layer index (`-=`).
+        self.layer = self.get_layer_up(count);
     }
     pub fn get_key(&self, layer: u8, column: u8, row: u8) -> &'static dyn CustomKey<User> {
         User::KEYMAP

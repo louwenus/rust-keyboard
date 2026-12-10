@@ -395,7 +395,10 @@ pub struct LayerHold(pub u8);
 impl<User: Keyboard> CustomKey<User> for LayerHold {
     /// Move to specified layer when pressed
     fn on_pressed(&self, keyboard: &mut OmkKeyboard<User>) {
-        keyboard.layer = self.0;
+        // A LayerHold value is an arbitrary u8; keep the same invariant as the
+        // LayerUp/LayerDown paths so an invalid target cannot index past KEYMAP.
+        let max = (User::LAYER_COUNT.saturating_sub(1)) as u8;
+        keyboard.layer = self.0.min(max);
     }
     /// go back to original layer
     fn complete_on_released(
