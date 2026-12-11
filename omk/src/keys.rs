@@ -470,10 +470,12 @@ impl<User: Keyboard> TransparentUp {
         column: u8,
         key_actual_layer: u8,
     ) {
-        let layer = key_actual_layer - 1;
+        let Some(layer) = key_actual_layer.checked_sub(1) else {
+            return;
+        };
         keyboard
             .get_key(layer, row, column)
-            .complete_on_pressed(keyboard, row, column);
+            .complete_on_released(keyboard, row, column, layer);
     }
     fn config_check<C: KeyContext<User>>(&self, ctx: &C, pos: KeyPos) -> Result<(), &'static str> {
         // At runtime `TransparentUp` looks one layer down, i.e. the previous
