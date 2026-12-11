@@ -447,15 +447,23 @@ impl<User: Keyboard> OmkKeyboard<User> {
         }
     }
 
+    /// Sentinel stored once an override release has been handled, so that a
+    /// duplicated release event cannot pop the override slot a second time.
+    const RELEASED: i8 = i8::MIN;
+
     pub fn key_released(&mut self, column: u8, row: u8) {
-        let key_actual_layer =
-            self.keys_actual_layer[(row * User::MATRIX_COLUMNS as u8 + column) as usize];
+        let index = (row * User::MATRIX_COLUMNS as u8 + column) as usize;
+        let key_actual_layer = self.keys_actual_layer[index];
+        if key_actual_layer == Self::RELEASED {
+            return;
+        }
         if key_actual_layer >= 0 {
             self.get_key(key_actual_layer.cast_unsigned(), column, row)
                 .complete_on_released(self, row, column, key_actual_layer.cast_unsigned());
         } else {
             let slot = ((-key_actual_layer).cast_unsigned() - 1) as u8;
             let (fun, layer) = unsafe { self.release_handler_overrides.pop(slot) };
+            self.keys_actual_layer[index] = Self::RELEASED;
             let key = self.get_key(layer, column, row);
             fun(key, row, column, layer, self);
         }
