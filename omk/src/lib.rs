@@ -417,7 +417,7 @@ impl<User: Keyboard> OmkKeyboard<User> {
         if target <= 0 {
             0
         } else if target >= User::LAYER_COUNT as i16 {
-            User::LAYER_COUNT as u8 - 1
+            (User::LAYER_COUNT - 1) as u8
         } else {
             target as u8
         }

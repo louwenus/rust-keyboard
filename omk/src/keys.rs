@@ -417,7 +417,14 @@ pub struct LayerHold(pub u8);
 impl<User: Keyboard> LayerHold {
     /// Move to specified layer when pressed
     fn on_pressed(&self, keyboard: &mut OmkKeyboard<User>) {
-        unsafe { keyboard.set_layer(self.0) };
+        // `config_check` validates keymap entries, but `LayerHold`'s field is
+        // public and this path is reachable through the safe `send_key_press`
+        // API with an arbitrary value, so the invariant has to be checked here
+        // before taking the unchecked fast path.
+        if (self.0 as usize) < User::LAYER_COUNT {
+            // SAFETY: just checked that the target layer is in range.
+            unsafe { keyboard.set_layer(self.0) };
+        }
     }
     /// go back to original layer
     fn complete_on_released(
