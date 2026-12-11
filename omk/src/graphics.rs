@@ -276,12 +276,27 @@ impl<User: Keyboard + PrivateConfig> OmkKeyboard<User> {
         {
             return;
         }
-        let char_code = ascii as u8 - b' ';
+        // `draw_char` is public and receives an arbitrary `char`, so reject
+        // anything that has no glyph in the font before indexing it. A plain
+        // `ascii as u8 - b' '` underflows for control characters and can index
+        // past the font plate.
+        let Some(char_code) = (ascii as u32).checked_sub(u32::from(b' ')) else {
+            return;
+        };
+        if char_code > u32::from(u8::MAX) {
+            return;
+        }
+        let char_code = char_code as u8;
 
         let char_col = char_code % User::CHAR_PER_ROWS;
         let char_row = char_code / User::CHAR_PER_ROWS;
         let char_x: u16 = u16::from(char_col * User::CHAR_WIDTH);
         let char_y: u16 = u16::from(char_row * User::CHAR_HEIGHT);
+        if char_x + u16::from(User::CHAR_WIDTH) > u16::from(User::FONT_WIDTH)
+            || char_y + u16::from(User::CHAR_HEIGHT) > u16::from(User::FONT_HEIGHT)
+        {
+            return;
+        }
         let mut buffer_view = unsafe {
             FRAMEBUF_BINARRAY
                 .extract_sized_view_unchecked::<{ User::CHAR_WIDTH }, { User::CHAR_HEIGHT }>(
