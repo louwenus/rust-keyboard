@@ -401,18 +401,30 @@ impl<User: Keyboard> OmkKeyboard<User> {
     pub const fn user_mut(&mut self) -> &mut User {
         &mut self.user
     }
-    pub const fn get_layer_up(&mut self, count: u8) -> u8 {
-        self.layer - count
+    /// Sets the active layer without any bounds check.
+    ///
+    /// # Safety
+    /// `layer` must be lower than `User::LAYER_COUNT`, otherwise `get_key`
+    /// indexes outside the keymap. Callers that cannot prove it must use
+    /// [`Self::layer_move`] instead.
+    pub const unsafe fn set_layer(&mut self, layer: u8) {
+        self.layer = layer;
     }
-    pub const fn get_layer_down(&mut self, count: u8) -> u8 {
-        self.layer + count
+    /// Returns the layer reached by moving `count` layers, saturating at the
+    /// first and last layer. Positive counts move towards higher indices.
+    pub const fn get_layer_add(&self, count: i8) -> u8 {
+        let target = self.layer as i16 + count as i16;
+        if target <= 0 {
+            0
+        } else if target >= User::LAYER_COUNT as i16 {
+            User::LAYER_COUNT as u8 - 1
+        } else {
+            target as u8
+        }
     }
-    pub const fn layer_up(&mut self, count: u8) {
-        self.layer += count;
-    }
-
-    pub const fn layer_down(&mut self, count: u8) {
-        self.layer -= count;
+    /// Moves the active layer by `count`, saturating at the layer bounds.
+    pub const fn layer_move(&mut self, count: i8) {
+        self.layer = self.get_layer_add(count);
     }
     pub fn get_key(&self, layer: u8, column: u8, row: u8) -> &'static dyn CustomKey<User> {
         User::KEYMAP
