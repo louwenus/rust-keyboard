@@ -189,7 +189,7 @@ pub struct OmkKeyboard<User: Keyboard + PrivateConfig> {
     current_matrix: [User::MatrixRowType; User::MATRIX_ROWS],
 
     layer: u8,
-    keys_actual_layer: [i8; User::MATRIX_KEYS_COUNT],
+    keys_actual_layer: [i16; User::MATRIX_KEYS_COUNT],
     mouse_state: OmkMouse<User>,
 
     #[cfg(feature = "oled")]
@@ -429,7 +429,7 @@ impl<User: Keyboard> OmkKeyboard<User> {
 
     pub fn key_pressed(&mut self, column: u8, row: u8) {
         self.keys_actual_layer[(row * User::MATRIX_COLUMNS as u8 + column) as usize] =
-            self.layer.cast_signed();
+            i16::from(self.layer);
 
         let key = self.get_key(self.layer, column, row);
         match self.next_press_handler_override.take() {
@@ -438,7 +438,7 @@ impl<User: Keyboard> OmkKeyboard<User> {
                 // Encode handler slot as a negative sentinel: slot 0 -> -1, etc.
                 // This avoids colliding with valid layer indices (>= 0).
                 self.keys_actual_layer[(row * User::MATRIX_COLUMNS as u8 + column) as usize] =
-                    -(i.cast_signed() + 1);
+                    -(i16::from(i) + 1);
                 unsafe {
                     self.release_handler_overrides.access(i).1 = self.layer;
                 }
@@ -449,7 +449,10 @@ impl<User: Keyboard> OmkKeyboard<User> {
 
     /// Sentinel stored once an override release has been handled, so that a
     /// duplicated release event cannot pop the override slot a second time.
-    const RELEASED: i8 = i8::MIN;
+    // Layers are stored as `u8`, so the full 0..=255 range is representable
+    // here. Keep the marker outside that range (and outside the negative
+    // override encoding -1..=-10) by widening the state to `i16`.
+    const RELEASED: i16 = i16::MIN;
 
     pub fn key_released(&mut self, column: u8, row: u8) {
         let index = (row * User::MATRIX_COLUMNS as u8 + column) as usize;
@@ -458,8 +461,9 @@ impl<User: Keyboard> OmkKeyboard<User> {
             return;
         }
         if key_actual_layer >= 0 {
-            self.get_key(key_actual_layer.cast_unsigned(), column, row)
-                .complete_on_released(self, row, column, key_actual_layer.cast_unsigned());
+            let layer = key_actual_layer.cast_unsigned() as u8;
+            self.get_key(layer, column, row)
+                .complete_on_released(self, row, column, layer);
         } else {
             let slot = ((-key_actual_layer).cast_unsigned() - 1) as u8;
             let (fun, layer) = unsafe { self.release_handler_overrides.pop(slot) };
