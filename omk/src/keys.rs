@@ -375,7 +375,7 @@ pub struct LayerUp(pub u8);
 impl<User: Keyboard> LayerUp {
     /// Moves the keyboard to the specified layer when the key is pressed.
     fn on_pressed(&self, keyboard: &mut OmkKeyboard<User>) {
-        keyboard.layer_up(self.0);
+        keyboard.layer_move(self.0.min(i8::MAX as u8) as i8);
     }
     fn config_check<C: KeyContext<User>>(
         &self,
@@ -396,7 +396,7 @@ pub struct LayerDown(pub u8);
 impl<User: Keyboard> LayerDown {
     /// Moves the keyboard to the specified layer when the key is pressed.
     fn on_pressed(&self, keyboard: &mut OmkKeyboard<User>) {
-        keyboard.layer_down(self.0);
+        keyboard.layer_move(-(self.0.min(i8::MAX as u8) as i8));
     }
     fn config_check<C: KeyContext<User>>(
         &self,
@@ -417,7 +417,7 @@ pub struct LayerHold(pub u8);
 impl<User: Keyboard> LayerHold {
     /// Move to specified layer when pressed
     fn on_pressed(&self, keyboard: &mut OmkKeyboard<User>) {
-        keyboard.layer = self.0;
+        unsafe { keyboard.set_layer(self.0) };
     }
     /// go back to original layer
     fn complete_on_released(
@@ -427,7 +427,7 @@ impl<User: Keyboard> LayerHold {
         _column: u8,
         key_actual_layer: u8,
     ) {
-        keyboard.layer = key_actual_layer;
+        unsafe { keyboard.set_layer(key_actual_layer) };
     }
     fn config_check<C: KeyContext<User>>(
         &self,
@@ -448,7 +448,9 @@ pub struct TransparentUp;
 impl<User: Keyboard> TransparentUp {
     /// Delegates the key press to the key in the layer above.
     fn complete_on_pressed(&self, keyboard: &mut OmkKeyboard<User>, row: u8, column: u8) {
-        let layer = keyboard.get_layer_up(1);
+        let Some(layer) = keyboard.layer().checked_sub(1) else {
+            return;
+        };
         keyboard
             .get_key(layer, row, column)
             .complete_on_pressed(keyboard, row, column);
@@ -461,14 +463,16 @@ impl<User: Keyboard> TransparentUp {
         column: u8,
         key_actual_layer: u8,
     ) {
-        let layer = key_actual_layer - 1;
+        let Some(layer) = key_actual_layer.checked_sub(1) else {
+            return;
+        };
         keyboard
             .get_key(layer, row, column)
-            .complete_on_pressed(keyboard, row, column);
+            .complete_on_released(keyboard, row, column, layer);
     }
     fn config_check<C: KeyContext<User>>(&self, ctx: &C, pos: KeyPos) -> Result<(), &'static str> {
-        // At runtime `TransparentUp` looks at `get_layer_up(1)`, i.e. the
-        // previous (lower-index) layer. At layer 0 there is nothing to inherit.
+        // At runtime `TransparentUp` looks one layer down, i.e. the previous
+        // (lower-index) layer. At layer 0 there is nothing to inherit.
         let Some(shadowed_layer) = pos.layer.checked_sub(1) else {
             return Err("transparent key is on the base layer and has no key to inherit");
         };
