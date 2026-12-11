@@ -269,6 +269,13 @@ impl<User: Keyboard + PrivateConfig> OmkKeyboard<User> {
     }
 
     pub fn draw_char(ascii: char, offset_x: u8, offset_y: u8) {
+        // This revision names the 32-pixel axis HEIGHT (the framebuffer's
+        // first dimension) and the 128-pixel axis WIDTH.
+        if offset_x.saturating_add(User::CHAR_WIDTH) > OLED_DISPLAY_HEIGHT
+            || offset_y.saturating_add(User::CHAR_HEIGHT) > OLED_DISPLAY_WIDTH
+        {
+            return;
+        }
         let char_code = ascii as u8 - b' ';
 
         let char_col = char_code % User::CHAR_PER_ROWS;
@@ -302,7 +309,7 @@ impl<User: Keyboard + PrivateConfig> OmkKeyboard<User> {
     }
 
     pub fn draw_u16(mut n: u16, offset_x: u8, offset_y: u8) {
-        let mut len = 0;
+        let mut len = 0u8;
         let mut n2 = n;
         loop {
             len += 1;
@@ -314,7 +321,9 @@ impl<User: Keyboard + PrivateConfig> OmkKeyboard<User> {
         for i in 0..len {
             Self::draw_char(
                 (b'0' + (n % 10) as u8) as char,
-                offset_x + (len - i - 1) * User::CHAR_WIDTH,
+                offset_x.saturating_add(
+                    (len - i - 1).saturating_mul(User::CHAR_WIDTH),
+                ),
                 offset_y,
             );
             n /= 10;
@@ -323,9 +332,19 @@ impl<User: Keyboard + PrivateConfig> OmkKeyboard<User> {
 
     pub fn clear_char(offset_x: u8, offset_y: u8) {
         for cx in 0..User::CHAR_WIDTH {
-            let x = offset_x + cx;
+            let Some(x) = offset_x.checked_add(cx) else {
+                continue;
+            };
+            if x >= OLED_DISPLAY_HEIGHT {
+                continue;
+            }
             for cy in 0..User::CHAR_HEIGHT {
-                let y = offset_y + cy;
+                let Some(y) = offset_y.checked_add(cy) else {
+                    continue;
+                };
+                if y >= OLED_DISPLAY_WIDTH {
+                    continue;
+                }
                 Self::write_pixel(x, y, false);
             }
         }
