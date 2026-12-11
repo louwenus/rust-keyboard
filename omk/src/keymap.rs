@@ -17,8 +17,19 @@ use crate::{
 /// This trait allows implementing custom actions for keys when they are pressed or released.
 pub trait CustomKey<User: Keyboard>: Send + Sync {
     /// Called when the key is pressed. By default, it delegates to `on_pressed`.
+    ///
+    /// `key_actual_layer` is the layer the pressed key was resolved on, so a
+    /// key that delegates to the layer below can keep decrementing instead of
+    /// re-reading the current keyboard layer (which would recurse forever on a
+    /// transparent chain).
     #[inline(always)]
-    fn complete_on_pressed(&self, keyboard: &mut OmkKeyboard<User>, _row: u8, _column: u8) {
+    fn complete_on_pressed(
+        &self,
+        keyboard: &mut OmkKeyboard<User>,
+        _row: u8,
+        _column: u8,
+        _key_actual_layer: u8,
+    ) {
         self.on_pressed(keyboard);
     }
 

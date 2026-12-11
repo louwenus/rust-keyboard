@@ -454,13 +454,19 @@ pub struct TransparentUp;
 #[key]
 impl<User: Keyboard> TransparentUp {
     /// Delegates the key press to the key in the layer above.
-    fn complete_on_pressed(&self, keyboard: &mut OmkKeyboard<User>, row: u8, column: u8) {
-        let Some(layer) = keyboard.layer().checked_sub(1) else {
+    fn complete_on_pressed(
+        &self,
+        keyboard: &mut OmkKeyboard<User>,
+        row: u8,
+        column: u8,
+        key_actual_layer: u8,
+    ) {
+        let Some(layer) = key_actual_layer.checked_sub(1) else {
             return;
         };
         keyboard
             .get_key(layer, row, column)
-            .complete_on_pressed(keyboard, row, column);
+            .complete_on_pressed(keyboard, row, column, layer);
     }
     /// Delegates the key release to the key in the layer above.
     fn complete_on_released(
@@ -544,8 +550,15 @@ impl<
 > TapDance<K1, K2, K3, K4>
 {
     #[inline(always)]
-    fn complete_on_pressed(&self, keyboard: &mut OmkKeyboard<User>, row: u8, column: u8) {
-        self.hold.complete_on_pressed(keyboard, row, column);
+    fn complete_on_pressed(
+        &self,
+        keyboard: &mut OmkKeyboard<User>,
+        row: u8,
+        column: u8,
+        key_actual_layer: u8,
+    ) {
+        self.hold
+            .complete_on_pressed(keyboard, row, column, key_actual_layer);
     }
 
     fn complete_on_released(

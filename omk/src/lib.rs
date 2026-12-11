@@ -445,7 +445,7 @@ impl<User: Keyboard> OmkKeyboard<User> {
 
         let key = self.get_key(self.layer, column, row);
         match self.next_press_handler_override.take() {
-            None => key.complete_on_pressed(self, row, column),
+            None => key.complete_on_pressed(self, row, column, self.layer),
             Some((fun, i)) => {
                 // Encode handler slot as a negative sentinel: slot 0 -> -1, etc.
                 // This avoids colliding with valid layer indices (>= 0).
